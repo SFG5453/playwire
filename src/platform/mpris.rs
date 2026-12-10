@@ -760,6 +760,7 @@ fn futures_lite_block<T>(future: impl std::future::Future<Output = T>) -> T {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::state::Track;
 
     #[test]
     fn failed_tracklist_publication_is_retried_even_after_reverting() {
@@ -798,5 +799,64 @@ mod tests {
                 Ok(())
             })
             .unwrap();
+    }
+
+    #[test]
+    fn track_object_path_sanitizes_and_falls_back() {
+        let prefix = "/org/mpris/MediaPlayer2/test/track";
+        assert_eq!(
+            track_object_path(&PlaybackState::default(), prefix).as_str(),
+            NO_TRACK_PATH
+        );
+
+        let empty_id = PlaybackState {
+            track: Some(Track::default()),
+            ..PlaybackState::default()
+        };
+        assert_eq!(track_object_path(&empty_id, prefix).as_str(), NO_TRACK_PATH);
+
+        let with_special = PlaybackState {
+            track: Some(Track {
+                id: "track-42/hello world!".into(),
+                ..Track::default()
+            }),
+            ..PlaybackState::default()
+        };
+        assert_eq!(
+            track_object_path(&with_special, prefix).as_str(),
+            "/org/mpris/MediaPlayer2/test/track/track_42_hello_world_"
+        );
+    }
+
+    #[test]
+    fn metadata_map_populates_expected_fields() {
+        let prefix = "/org/mpris/MediaPlayer2/test/track";
+        let state = PlaybackState {
+            track: Some(Track {
+                id: "abc".into(),
+                title: "Song".into(),
+                artists: vec!["Artist".into()],
+                album: "Album".into(),
+                artwork_url: "https://example.com/art.png".into(),
+                url: "https://example.com/song".into(),
+            }),
+            duration: Some(Duration::from_secs(123)),
+            ..PlaybackState::default()
+        };
+
+        let map = metadata_map(&state, prefix);
+        assert!(map.contains_key("mpris:trackid"));
+        assert!(map.contains_key("xesam:title"));
+        assert!(map.contains_key("xesam:album"));
+        assert!(map.contains_key("xesam:artist"));
+        assert!(map.contains_key("mpris:artUrl"));
+        assert!(map.contains_key("mpris:length"));
+        assert!(map.contains_key("xesam:url"));
+
+        let empty_map = metadata_map(&PlaybackState::default(), prefix);
+        assert!(empty_map.contains_key("mpris:trackid"));
+        assert!(!empty_map.contains_key("mpris:artUrl"));
+        assert!(!empty_map.contains_key("mpris:length"));
+        assert!(!empty_map.contains_key("xesam:url"));
     }
 }

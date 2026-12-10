@@ -356,3 +356,30 @@ impl Backend for SmtcBackend {
         let _ = self.controls.SetIsEnabled(false);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn backend_is_send() {
+        fn assert_send<T: Send>() {}
+        assert_send::<SmtcBackend>();
+    }
+
+    #[test]
+    fn duration_from_secs_handles_edge_cases() {
+        assert_eq!(duration_from_secs(0.0).duration, 0);
+        assert_eq!(duration_from_secs(-5.0).duration, 0);
+        assert_eq!(duration_from_secs(f64::NAN).duration, 0);
+        assert_eq!(duration_from_secs(f64::INFINITY).duration, 0);
+        assert_eq!(duration_from_secs(1.5).duration, 15_000_000);
+    }
+
+    #[test]
+    fn repeat_mode_round_trips() {
+        for mode in [Repeat::Off, Repeat::One, Repeat::All] {
+            assert_eq!(repeat_from_winrt(repeat_to_winrt(mode)), mode);
+        }
+    }
+}

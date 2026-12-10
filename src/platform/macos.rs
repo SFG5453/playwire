@@ -371,10 +371,13 @@ fn detach(targets: &Mutex<Option<Targets>>) {
     }
 }
 
+fn is_track_changed(last_track: &Option<Track>, last_duration: f64, state: &PlaybackState) -> bool {
+    *last_track != state.track || (last_duration - state.duration_secs()).abs() > f64::EPSILON
+}
+
 impl Backend for NowPlayingBackend {
     fn set_state(&mut self, state: &PlaybackState) -> Result<()> {
-        let track_changed = self.last_track != state.track
-            || (self.last_duration - state.duration_secs()).abs() > f64::EPSILON;
+        let track_changed = is_track_changed(&self.last_track, self.last_duration, state);
 
         let generation = if track_changed {
             self.last_track = state.track.clone();
@@ -398,5 +401,40 @@ impl Backend for NowPlayingBackend {
         ARTWORK_GENERATION.fetch_add(1, Ordering::SeqCst);
         let targets = Arc::clone(&self.targets);
         on_main_thread(move || detach(&targets));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn backend_is_send() {
+        fn assert_send<T: Send>() {}
+        assert_send::<NowPlayingBackend>();
+    }
+
+    #[test]
+    fn ns_string_round_trips_utf8() {
+        let text = "Playwire — テスト 🎵";
+        assert_eq!(ns_string(text).to_string(), text);
+    }
+
+    #[test]
+    fn track_change_detection() {
+        let track = Track {
+            id: "1".into(),
+            title: "Track One".into(),
+            ..Track::default()
+        };
+        let state = PlaybackState {
+            track: Some(track.clone()),
+            duration: Some(Duration::from_secs(180)),
+            ..PlaybackState::default()
+        };
+
+        assert!(!is_track_changed(&Some(track.clone()), 180.0, &state));
+        assert!(is_track_changed(&Some(track.clone()), 181.0, &state));
+        assert!(is_track_changed(&None, 180.0, &state));
     }
 }
