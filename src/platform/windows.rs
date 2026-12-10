@@ -14,7 +14,6 @@
 use std::ffi::c_void;
 use std::time::Duration;
 
-use windows::core::HSTRING;
 use windows::Foundation::{TimeSpan, TypedEventHandler, Uri};
 use windows::Media::{
     AutoRepeatModeChangeRequestedEventArgs, MediaPlaybackAutoRepeatMode, MediaPlaybackStatus,
@@ -28,6 +27,7 @@ use windows::Win32::Foundation::HWND;
 use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::System::WinRT::ISystemMediaTransportControlsInterop;
 use windows::Win32::UI::Shell::GetCurrentProcessExplicitAppUserModelID;
+use windows::core::HSTRING;
 
 use crate::config::PlayerConfig;
 use crate::error::{Error, Result};

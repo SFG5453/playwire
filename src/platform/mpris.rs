@@ -532,9 +532,7 @@ impl MprisBackend {
                 shared: shared.clone(),
             },
         ))
-        .map_err(|error| {
-            Error::Unavailable(format!("serving MediaPlayer2.TrackList: {error}"))
-        })?;
+        .map_err(|error| Error::Unavailable(format!("serving MediaPlayer2.TrackList: {error}")))?;
 
         let name = format!("org.mpris.MediaPlayer2.{}", config.bus_name);
         futures_lite_block(connection.request_name(name.as_str()))
@@ -788,9 +786,11 @@ mod tests {
             })
             .unwrap();
 
-        assert!(publication
-            .publish(None, |_, _| Err(Error::Publish("signal failed".into())))
-            .is_err());
+        assert!(
+            publication
+                .publish(None, |_, _| Err(Error::Publish("signal failed".into())))
+                .is_err()
+        );
         publication
             .publish(Some(&tracks), |old, dirty| {
                 assert_eq!(old, Some(tracks.as_slice()));

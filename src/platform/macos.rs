@@ -210,10 +210,7 @@ fn publish_metadata(state: &PlaybackState, generation: usize) {
             if let Some(existing) = center.nowPlayingInfo() {
                 let key = &*MPMediaItemPropertyArtwork;
                 if let Some(artwork) = existing.objectForKey(key) {
-                    info.setObject_forKey(
-                        &artwork,
-                        objc2::runtime::ProtocolObject::from_ref(key),
-                    );
+                    info.setObject_forKey(&artwork, objc2::runtime::ProtocolObject::from_ref(key));
                 }
             }
         }
