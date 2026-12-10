@@ -22,8 +22,7 @@ targets = [
 ]
 
 [target.'cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))'.dependencies]
-zbus = "5.19.0"
-zvariant = "5.14.0"
+zbus = "6.6.0"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 windows = { version = "0.62.2", features = [

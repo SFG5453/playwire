@@ -15,10 +15,10 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use zbus::blocking::Connection;
+use zbus::Connection;
 use zbus::interface;
-use zbus::object_server::SignalEmitter;
-use zvariant::{ObjectPath, OwnedValue, Value};
+use zbus::object_server::{InterfaceRef, SignalEmitter};
+use zbus::{ObjectPath, OwnedVariant as OwnedValue, Variant as Value};
 
 use crate::config::PlayerConfig;
 use crate::error::{Error, Result};
@@ -518,33 +518,26 @@ impl MprisBackend {
         // name. Clients such as Plasma read the player the moment
         // NameOwnerChanged fires, so claiming the name first leaves a window
         // where they can cache an empty player and never re-read it.
-        let connection = Connection::session()
+        let connection = futures_lite_block(Connection::session())
             .map_err(|error| Error::Unavailable(format!("session bus: {error}")))?;
 
-        connection
-            .object_server()
-            .at(OBJECT_PATH, root)
+        futures_lite_block(connection.object_server().at(OBJECT_PATH, root))
             .map_err(|error| Error::Unavailable(format!("serving MediaPlayer2: {error}")))?;
-        connection
-            .object_server()
-            .at(OBJECT_PATH, player)
+        futures_lite_block(connection.object_server().at(OBJECT_PATH, player))
             .map_err(|error| Error::Unavailable(format!("serving MediaPlayer2.Player: {error}")))?;
 
-        connection
-            .object_server()
-            .at(
-                OBJECT_PATH,
-                TrackListInterface {
-                    shared: shared.clone(),
-                },
-            )
-            .map_err(|error| {
-                Error::Unavailable(format!("serving MediaPlayer2.TrackList: {error}"))
-            })?;
+        futures_lite_block(connection.object_server().at(
+            OBJECT_PATH,
+            TrackListInterface {
+                shared: shared.clone(),
+            },
+        ))
+        .map_err(|error| {
+            Error::Unavailable(format!("serving MediaPlayer2.TrackList: {error}"))
+        })?;
 
         let name = format!("org.mpris.MediaPlayer2.{}", config.bus_name);
-        connection
-            .request_name(name.as_str())
+        futures_lite_block(connection.request_name(name.as_str()))
             .map_err(|error| Error::Unavailable(format!("claiming {name}: {error}")))?;
 
         Ok(Self {
@@ -555,11 +548,13 @@ impl MprisBackend {
         })
     }
 
-    fn player_ref(&self) -> Result<zbus::blocking::object_server::InterfaceRef<PlayerInterface>> {
-        self.connection
-            .object_server()
-            .interface::<_, PlayerInterface>(OBJECT_PATH)
-            .map_err(|error| Error::Publish(format!("player interface missing: {error}")))
+    fn player_ref(&self) -> Result<InterfaceRef<PlayerInterface>> {
+        futures_lite_block(
+            self.connection
+                .object_server()
+                .interface::<_, PlayerInterface>(OBJECT_PATH),
+        )
+        .map_err(|error| Error::Publish(format!("player interface missing: {error}")))
     }
 }
 
@@ -588,7 +583,7 @@ impl Backend for MprisBackend {
             }
         };
 
-        let interface = player.get();
+        let interface = futures_lite_block(player.get());
 
         emit_property(changed_track, &|| {
             futures_lite_block(interface.metadata_changed(emitter))
@@ -686,11 +681,12 @@ impl Backend for MprisBackend {
             (prefix.clone(), track_object_path(&shared.state, &prefix))
         };
         self.tracklist_publication.publish(tracks, |old, dirty| {
-            let list = self
-                .connection
-                .object_server()
-                .interface::<_, TrackListInterface>(OBJECT_PATH)
-                .map_err(|e| Error::Publish(format!("track list interface missing: {e}")))?;
+            let list = futures_lite_block(
+                self.connection
+                    .object_server()
+                    .interface::<_, TrackListInterface>(OBJECT_PATH),
+            )
+            .map_err(|e| Error::Publish(format!("track list interface missing: {e}")))?;
             let emitter = list.signal_emitter();
             let old_paths: Vec<_> = old
                 .unwrap_or_default()
@@ -703,7 +699,8 @@ impl Backend for MprisBackend {
                 .map(|entry| entry_path(entry, &prefix))
                 .collect();
             if dirty || old_paths != paths || old.is_some() != tracks.is_some() {
-                futures_lite_block(list.get().tracks_invalidate(emitter))
+                let list_iface = futures_lite_block(list.get());
+                futures_lite_block(list_iface.tracks_invalidate(emitter))
                     .map_err(|e| Error::Publish(e.to_string()))?;
                 futures_lite_block(TrackListInterface::track_list_replaced(
                     emitter, paths, current,
@@ -722,12 +719,14 @@ impl Backend for MprisBackend {
                 }
             }
             if dirty || old.is_some() != tracks.is_some() {
-                let root = self
-                    .connection
-                    .object_server()
-                    .interface::<_, RootInterface>(OBJECT_PATH)
-                    .map_err(|e| Error::Publish(format!("root interface missing: {e}")))?;
-                futures_lite_block(root.get().has_track_list_changed(root.signal_emitter()))
+                let root = futures_lite_block(
+                    self.connection
+                        .object_server()
+                        .interface::<_, RootInterface>(OBJECT_PATH),
+                )
+                .map_err(|e| Error::Publish(format!("root interface missing: {e}")))?;
+                let root_iface = futures_lite_block(root.get());
+                futures_lite_block(root_iface.has_track_list_changed(root.signal_emitter()))
                     .map_err(|e| Error::Publish(e.to_string()))?;
             }
             Ok(())
@@ -735,18 +734,21 @@ impl Backend for MprisBackend {
     }
 
     fn stop(&mut self) {
-        let _ = self
-            .connection
-            .object_server()
-            .remove::<TrackListInterface, _>(OBJECT_PATH);
-        let _ = self
-            .connection
-            .object_server()
-            .remove::<PlayerInterface, _>(OBJECT_PATH);
-        let _ = self
-            .connection
-            .object_server()
-            .remove::<RootInterface, _>(OBJECT_PATH);
+        let _ = futures_lite_block(
+            self.connection
+                .object_server()
+                .remove::<TrackListInterface, _>(OBJECT_PATH),
+        );
+        let _ = futures_lite_block(
+            self.connection
+                .object_server()
+                .remove::<PlayerInterface, _>(OBJECT_PATH),
+        );
+        let _ = futures_lite_block(
+            self.connection
+                .object_server()
+                .remove::<RootInterface, _>(OBJECT_PATH),
+        );
     }
 }
 
