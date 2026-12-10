@@ -25,7 +25,7 @@ targets = [
 zbus = "6.6.0"
 
 [target.'cfg(target_os = "windows")'.dependencies]
-windows = { version = "0.62.2", features = [
+windows = { version = "0.101.0", features = [
   "Foundation",
   "Media",
   "Storage_Streams",

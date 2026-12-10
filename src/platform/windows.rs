@@ -38,7 +38,9 @@ fn duration_from_secs(seconds: f64) -> TimeSpan {
     if !seconds.is_finite() || seconds <= 0.0 {
         return TimeSpan::default();
     }
-    TimeSpan::from(Duration::from_secs_f64(seconds))
+    TimeSpan {
+        duration: (seconds * 10_000_000.0).round() as i64,
+    }
 }
 
 fn repeat_to_winrt(mode: Repeat) -> MediaPlaybackAutoRepeatMode {
@@ -184,7 +186,8 @@ impl SmtcBackend {
             let Some(args) = args.as_ref() else {
                 return Ok(());
             };
-            let requested = Duration::from(args.RequestedPlaybackPosition()?);
+            let ticks = args.RequestedPlaybackPosition()?.duration.max(0) as u64;
+            let requested = Duration::from_nanos(ticks.saturating_mul(100));
             position_emit(Event::SeekTo(requested));
             Ok(())
         });
