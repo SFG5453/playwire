@@ -6,6 +6,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.2.0]
+
+- **macOS:** Dispatch all `MPNowPlayingInfoCenter` and `MPRemoteCommandCenter`
+  work on the main thread (inline when already on the main thread, otherwise via
+  `DispatchQueue::main().exec_async`) and apply loaded artwork there too,
+  eliminating the artwork/playback read-modify-write race (#2).
+- **macOS:** Preserve the previous track's artwork in `nowPlayingInfo` while the
+  next cover loads so Now Playing doesn't flicker between tracks, clearing it
+  when the new track has no artwork or loading fails (#1).
+- Switch to Rust 2024 edition with MSRV 1.95.
+- Upgrade `zbus` to 6.6 (dropping the standalone `zvariant` dependency) and
+  `windows` to 0.101.
+
 ## [2.0.0]
 
 - Publish the Windows AppUserModelID through SMTC so the media flyout can
