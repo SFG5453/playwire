@@ -1,8 +1,8 @@
 [package]
 name = "playwire"
 version = "2.1.0"
-edition = "2021"
-rust-version = "1.75"
+edition = "2024"
+rust-version = "1.95"
 authors = ["SFG545"]
 description = "Cross-platform OS media controls and now-playing metadata: MPRIS, SMTC and Now Playing behind one API."
 repository = "https://github.com/SFG5453/playwire"
