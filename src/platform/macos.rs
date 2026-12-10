@@ -206,30 +206,31 @@ fn publish_metadata(state: &PlaybackState, generation: usize) {
     unsafe {
         // Keep the previous track's artwork visible while the replacement
         // loads so Now Playing doesn't flicker between tracks.
-        if has_artwork_url {
-            if let Some(existing) = center.nowPlayingInfo() {
-                let key = &*MPMediaItemPropertyArtwork;
-                if let Some(artwork) = existing.objectForKey(key) {
-                    info.setObject_forKey(&artwork, objc2::runtime::ProtocolObject::from_ref(key));
-                }
-            }
+        if has_artwork_url
+            && let Some(existing) = center.nowPlayingInfo()
+            && let Some(artwork) = existing.objectForKey(MPMediaItemPropertyArtwork)
+        {
+            info.setObject_forKey(
+                &artwork,
+                objc2::runtime::ProtocolObject::from_ref(MPMediaItemPropertyArtwork),
+            );
         }
 
         info.setObject_forKey(
             &*ns_string(&track.title) as &AnyObject,
-            objc2::runtime::ProtocolObject::from_ref(&*MPMediaItemPropertyTitle),
+            objc2::runtime::ProtocolObject::from_ref(MPMediaItemPropertyTitle),
         );
         info.setObject_forKey(
             &*ns_string(&artists.join(", ")) as &AnyObject,
-            objc2::runtime::ProtocolObject::from_ref(&*MPMediaItemPropertyArtist),
+            objc2::runtime::ProtocolObject::from_ref(MPMediaItemPropertyArtist),
         );
         info.setObject_forKey(
             &*ns_string(&track.album) as &AnyObject,
-            objc2::runtime::ProtocolObject::from_ref(&*MPMediaItemPropertyAlbumTitle),
+            objc2::runtime::ProtocolObject::from_ref(MPMediaItemPropertyAlbumTitle),
         );
         info.setObject_forKey(
             &*NSNumber::new_f64(state.duration_secs()) as &AnyObject,
-            objc2::runtime::ProtocolObject::from_ref(&*MPMediaItemPropertyPlaybackDuration),
+            objc2::runtime::ProtocolObject::from_ref(MPMediaItemPropertyPlaybackDuration),
         );
 
         center.setNowPlayingInfo(Some(&info.copy()));
@@ -260,13 +261,13 @@ fn publish_playback(state: &PlaybackState) {
 
         info.setObject_forKey(
             &*NSNumber::new_f64(state.position_secs()) as &AnyObject,
-            objc2::runtime::ProtocolObject::from_ref(&*MPNowPlayingInfoPropertyElapsedPlaybackTime),
+            objc2::runtime::ProtocolObject::from_ref(MPNowPlayingInfoPropertyElapsedPlaybackTime),
         );
         // Without a rate, Control Center treats elapsed time as static and
         // the scrubber never advances between updates. souvlaki omits this.
         info.setObject_forKey(
             &*NSNumber::new_f64(if state.playing { 1.0 } else { 0.0 }) as &AnyObject,
-            objc2::runtime::ProtocolObject::from_ref(&*MPNowPlayingInfoPropertyPlaybackRate),
+            objc2::runtime::ProtocolObject::from_ref(MPNowPlayingInfoPropertyPlaybackRate),
         );
 
         center.setNowPlayingInfo(Some(&info.copy()));
@@ -299,7 +300,7 @@ fn load_artwork_async(url: String, generation: usize) {
                 let info = NSMutableDictionary::<NSString, AnyObject>::new();
                 info.addEntriesFromDictionary(&existing);
 
-                let key = &*MPMediaItemPropertyArtwork;
+                let key = MPMediaItemPropertyArtwork;
                 match image {
                     Some(SendImage(image)) => {
                         let size = image.size();
